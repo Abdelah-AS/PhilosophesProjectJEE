@@ -1,0 +1,82 @@
+server:
+  port: ${SERVER_PORT:8090}
+
+spring:
+  application:
+    name: philosopher-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9094}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        # si Kafka est arrete, on n'attend pas 60 s avant d'abandonner un envoi
+        max.block.ms: 3000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 30000
+
+philosopher:
+  index: ${PHILOSOPHER_INDEX:0}
+  count: ${PHILOSOPHER_COUNT:5}
+  mode: ${PHILOSOPHER_MODE:INDEPENDENT}          # INDEPENDENT | NAIVE | LOCKED
+  think-min-ms: ${THINK_MIN_MS:1000}
+  think-max-ms: ${THINK_MAX_MS:3000}
+  eat-min-ms: ${EAT_MIN_MS:1000}
+  eat-max-ms: ${EAT_MAX_MS:3000}
+  pause-between-forks-ms: ${PAUSE_BETWEEN_FORKS_MS:500}
+  retry-wait-ms: ${RETRY_WAIT_MS:300}
+  autostart: true
+  topic: philosopher-events
+
+supervisor:
+  url: ${SUPERVISOR_URL:http://localhost:8081}
+
+# ------------------------------------------------------------------ TP5 : Resilience4j
+resilience4j:
+  timelimiter:
+    instances:
+      supervisor:
+        timeout-duration: 2s
+        cancel-running-future: true
+
+  retry:
+    instances:
+      supervisor:
+        max-attempts: 3
+        wait-duration: 500ms
+        ignore-exceptions:
+          # circuit ouvert : inutile de reessayer, on passe directement au fallback
+          - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+          # erreur 4xx = requete invalide, la rejouer ne changera rien
+          - org.springframework.web.client.HttpClientErrorException
+
+  circuitbreaker:
+    instances:
+      supervisor:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 5
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+        register-health-indicator: true
+        ignore-exceptions:
+          - org.springframework.web.client.HttpClientErrorException
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,circuitbreakers,circuitbreakerevents,retries,retryevents,timelimiters
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level %msg%n"
