@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<title>Dîner des philosophes - Moniteur</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1d1d1f; --muted:#6b6b70; --line:#e3e1dc;
+          --think:#8a8f98; --hungry:#d98a00; --eat:#1f9d55; --bad:#c62828; --fork:#3b5bdb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); background:var(--card); display:flex; gap:24px; align-items:baseline; flex-wrap:wrap; }
+  h1 { font-size:20px; margin:0; }
+  .stat { font-size:13px; color:var(--muted); }
+  .stat b { color:var(--ink); font-size:15px; }
+  main { display:grid; grid-template-columns: 380px 1fr; gap:16px; padding:16px 24px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 10px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; color:#fff; font-size:12px; font-weight:600; }
+  .THINKING { background:var(--think); } .HUNGRY { background:var(--hungry); } .EATING { background:var(--eat); }
+  .OPEN { background:var(--bad); } .HALF_OPEN { background:var(--hungry); } .CLOSED { background:var(--think); }
+  .alert { background:#fdecea; color:var(--bad); border:1px solid #f5c2c0; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-weight:600; }
+  .alerts li { font-size:13px; margin-bottom:4px; }
+  .anom { color:var(--bad); font-weight:600; }
+  .catch { color:var(--fork); }
+  .muted { color:var(--muted); }
+  select, button { font: inherit; font-size:13px; padding:4px 8px; }
+  .right { grid-column: 1 / -1; } @media (max-width: 900px) { .right { grid-column:1; } }
+  #history-wrap { max-height: 460px; overflow:auto; }
+.demo { grid-column:1 / -1; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+  .controls fieldset { margin:0; border:1px solid var(--line); border-radius:8px; padding:10px; min-width:0; }
+  .controls legend { font-weight:600; padding:0 6px; }
+  .controls form { display:inline-block; margin:3px 1px; }
+  .controls button { cursor:pointer; padding:7px 10px; border:1px solid #c8cbd3; border-radius:6px; background:#f6f7fa; color:var(--ink); }
+  .controls button:hover:not(:disabled) { background:#e9edff; }
+  .controls button:disabled { opacity:.5; cursor:default; }
+  .controls p { margin:8px 0 0; font-size:13px; }
+  .demo output { display:block; margin-top:12px; font-size:14px; }
+  .card { min-width:0; overflow-x:auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dîner des philosophes</h1>
+  <span class="stat">Evenements recus : <b id="s-received">0</b></span>
+  <span class="stat">Événements rattrapés : <b id="s-caught">0</b></span>
+  <span class="stat">Trous : <b id="s-gaps">0</b></span>
+  <span class="stat">Doublons : <b id="s-dups">0</b></span>
+  <span class="stat">Moniteur demarre a <b id="s-start">-</b></span>
+</header>
+
+<main>
+  <section class="card demo" th:if="${demoEnabled}">
+    <h2>Scénarios de démonstration</h2>
+    <div class="controls">
+      <fieldset>
+        <legend>Philosophes</legend>
+        <form method="post" th:action="@{/api/demo/mode/INDEPENDENT}">
+          <button>Indépendants</button>
+        </form>
+        <form method="post" th:action="@{/api/demo/mode/NAIVE}">
+          <button>Interblocage</button>
+        </form>
+        <form method="post" th:action="@{/api/demo/mode/LOCKED}">
+          <button>Avec verrou</button>
+        </form>
+      </fieldset>
+      <fieldset>
+        <legend>Concurrence</legend>
+        <form method="post" th:action="@{/api/demo/locks}">
+          <button>Comparer sans et avec verrou</button>
+        </form>
+        <p id="lock-result" aria-live="polite">P0 et P1 demandent deux paires qui partagent F1.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Résilience HTTP · TP5</legend>
+        <form method="post" th:action="@{/api/demo/supervisor/SLOW}">
+          <button>Ralentir à 3 s</button>
+        </form>
+        <form method="post" th:action="@{/api/demo/supervisor/UNAVAILABLE}">
+          <button>Simuler une panne (503)</button>
+        </form>
+        <form method="post" th:action="@{/api/demo/supervisor/NORMAL}">
+          <button>Rétablir</button>
+        </form>
+        <p>En mode supervisé, suivre les retries et le circuit dans l’historique.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Consommation Kafka · TP3</legend>
+        <form method="post" th:action="@{/api/demo/kafka/STOP}">
+          <button id="kafka-stop">Arrêter le consommateur</button>
+        </form>
+        <form method="post" th:action="@{/api/demo/kafka/START}">
+          <button id="kafka-start">Relancer le consommateur</button>
+        </form>
+        <p id="kafka-demo">Connexion au consommateur…</p>
+      </fieldset>
+    </div>
+    <output id="demo-feedback" aria-live="polite">Choisissez un scénario.</output>
+  </section>
+  <section class="card">
+    <h2>La table</h2>
+    <div id="deadlock" class="alert" hidden>Interblocage probable : chaque philosophe tient une fourchette et attend l'autre.</div>
+    <svg id="table" viewBox="-160 -160 320 320" width="100%"></svg>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">
+      Cercles : philosophes (gris = pense, orange = a faim, vert = mange).
+      Petits carres : fourchettes (bleu = tenue, avec le nom du detenteur).
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>Philosophes</h2>
+    <table>
+      <thead><tr><th>Id</th><th>Mode</th><th>Etat</th><th>Fourchettes</th><th>Repas</th>
+        <th>Horloge</th><th>Circuit</th><th>Fallbacks</th><th>Trous</th><th>Redem.</th></tr></thead>
+      <tbody id="phils"></tbody>
+    </table>
+    <h2 style="margin-top:16px">Alertes</h2>
+    <ul id="alerts" class="alerts"><li class="muted">aucune</li></ul>
+  </section>
+
+  <section class="card right">
+    <h2>Historique
+      <select id="filter"><option value="">tous</option></select>
+      <label><input id="resilience-only" type="checkbox"> Résilience</label>
+      <button id="reset">Vider l'affichage</button>
+    </h2>
+    <div id="history-wrap">
+      <table>
+        <thead><tr><th>Recu a</th><th>Philosophe</th><th>Horloge</th><th>Evenement</th><th>Detail</th><th>Remarque</th></tr></thead>
+        <tbody id="history"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const time = ms => ms ? new Date(ms).toLocaleTimeString('fr-FR', {hour12:false}) + '.' + String(ms % 1000).padStart(3,'0') : '-';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const known = new Set();
+
+function drawTable(phils) {
+  const svg = $('table');
+  const n = Math.max(phils.length, 1);
+  const byIndex = {}; phils.forEach(p => byIndex[p.index] = p);
+  const holder = {}; phils.forEach(p => p.heldForks.forEach(f => holder[f] = p.id));
+  let out = '<circle r="95" fill="#efece6" stroke="#e3e1dc"/>';
+  for (let i = 0; i < n; i++) {
+    // philosophe i
+    const a = -Math.PI/2 + 2*Math.PI*i/n;
+    const x = 125*Math.cos(a), y = 125*Math.sin(a);
+    const p = byIndex[i];
+    const color = !p ? '#ccc' : p.state === 'EATING' ? 'var(--eat)' : p.state === 'HUNGRY' ? 'var(--hungry)' : 'var(--think)';
+    out += `<circle cx="${x}" cy="${y}" r="24" fill="${color}"/>`;
+    out += `<text x="${x}" y="${y+5}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${p ? esc(p.id) : 'P'+i}</text>`;
+    // fourchette F(i+1) entre Pi et Pi+1  (Pi utilise Fi et Fi+1)
+    const fa = -Math.PI/2 + 2*Math.PI*(i+0.5)/n;
+    const fx = 85*Math.cos(fa), fy = 85*Math.sin(fa);
+    const f = (i+1) % n;
+    const h = holder[f];
+    out += `<rect x="${fx-12}" y="${fy-9}" width="24" height="18" rx="4" fill="${h ? 'var(--fork)' : '#fff'}" stroke="var(--fork)"/>`;
+    out += `<text x="${fx}" y="${fy+4}" text-anchor="middle" font-size="10" font-weight="700" fill="${h ? '#fff' : 'var(--fork)'}">F${f}</text>`;
+    if (h) out += `<text x="${fx*0.72}" y="${fy*0.72+4}" text-anchor="middle" font-size="10" fill="var(--fork)">${esc(h)}</text>`;
+  }
+  svg.innerHTML = out;
+}
+
+async function refresh() {
+  try {
+    const s = await (await fetch('api/state')).json();
+    $('s-received').textContent = s.received;
+    $('s-caught').textContent = s.caughtUp;
+    $('s-gaps').textContent = s.gaps;
+    $('s-dups').textContent = s.duplicates;
+    $('s-start').textContent = time(s.monitorStartedAt);
+    $('deadlock').hidden = !s.deadlockSuspected;
+    drawTable(s.philosophers);
+
+    $('phils').innerHTML = s.philosophers.map(p => `<tr>
+      <td><b>${esc(p.id)}</b></td><td>${esc(p.mode)}</td>
+      <td><span class="badge ${p.state}">${p.state}</span></td>
+      <td>${p.heldForks.length ? p.heldForks.map(f => 'F'+f).join(', ') : '<span class="muted">-</span>'}</td>
+      <td>${p.meals}</td><td>#${p.lastClock}</td>
+      <td><span class="badge ${esc(p.circuitBreaker)}">${esc(p.circuitBreaker)}</span></td>
+      <td>${p.fallbacks}</td><td class="${p.gaps ? 'anom' : ''}">${p.gaps}</td><td>${p.restarts}</td></tr>`).join('');
+
+    s.philosophers.forEach(p => { if (!known.has(p.id)) { known.add(p.id); $('filter').insertAdjacentHTML('beforeend', `<option>${esc(p.id)}</option>`); } });
+    $('alerts').innerHTML = s.alerts.length ? s.alerts.map(a => `<li>${esc(a)}</li>`).join('') : '<li class="muted">aucune</li>';
+
+    const f = $('filter').value;
+    let h = await (await fetch('api/history?limit=150' + (f ? '&philosopher=' + encodeURIComponent(f) : ''))).json();
+    if ($('resilience-only').checked) {
+      h = h.filter(event => ['RETRY', 'FALLBACK', 'CB_STATE'].includes(event.type));
+    }
+    $('history').innerHTML = h.map(e => `<tr>
+      <td>${time(e.receivedAt)}</td><td>${esc(e.philosopherId)}</td><td>#${e.clock}</td><td>${esc(e.type)}</td>
+      <td>${esc(e.detail)}</td>
+      <td>${e.anomaly ? `<span class="anom">${esc(e.anomaly)}</span>` : ''}${e.caughtUp ? '<span class="catch"> rattrape (emis a ' + time(e.eventTime) + ')</span>' : ''}</td></tr>`).join('');
+  } catch (err) {
+    $('s-start').textContent = 'moniteur injoignable';
+  }
+}
+
+$('reset').onclick = async () => { await fetch('api/reset', {method:'POST'}); refresh(); };
+$('filter').onchange = refresh;
+$('resilience-only').onchange = refresh;
+refresh();
+setInterval(refresh, 1000);
+</script>
+<script th:if="${demoEnabled}" th:src="@{/demo.js}" defer></script>
+</body>
+</html>

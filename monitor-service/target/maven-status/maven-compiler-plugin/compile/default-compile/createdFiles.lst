@@ -1,0 +1,17 @@
+fr\master\philosophes\monitor\DashboardController.class
+fr\master\philosophes\monitor\MonitorState$Snapshot.class
+fr\master\philosophes\monitor\DemoService$LockComparison.class
+fr\master\philosophes\monitor\MonitorState$HistoryEntry.class
+fr\master\philosophes\monitor\MonitorApplication.class
+fr\master\philosophes\monitor\DemoService$Mode.class
+fr\master\philosophes\monitor\DemoService$KafkaAction.class
+fr\master\philosophes\monitor\EventConsumer.class
+fr\master\philosophes\monitor\DemoService.class
+fr\master\philosophes\monitor\MonitorState$PhilView.class
+fr\master\philosophes\monitor\DemoController.class
+fr\master\philosophes\monitor\DemoService$Condition.class
+fr\master\philosophes\monitor\MonitorState.class
+fr\master\philosophes\monitor\PhilosopherEvent.class
+fr\master\philosophes\monitor\DemoService$PairResult.class
+fr\master\philosophes\monitor\MonitorController.class
+fr\master\philosophes\monitor\DemoService$KafkaStatus.class
