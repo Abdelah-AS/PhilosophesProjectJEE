@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- POM agrégateur : permet de lancer "mvn test" sur les 3 microservices d'un coup.
+     Chaque microservice reste autonome (il a son propre parent Spring Boot). -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>fr.master.philosophes</groupId>
+    <artifactId>philosophes-microservices</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>Diner des philosophes - microservices</name>
+
+    <modules>
+        <module>supervisor-service</module>
+        <module>philosopher-service</module>
+        <module>monitor-service</module>
+    </modules>
+</project>

@@ -1,0 +1,24 @@
+server:
+  port: ${SERVER_PORT:8081}
+  tomcat:
+    threads:
+      max: 50   # plusieurs requetes traitees en parallele par plusieurs threads (partie 3.1)
+
+spring:
+  application:
+    name: supervisor-service
+
+supervisor:
+  forks: ${SUPERVISOR_FORKS:5}
+  # Fenetre de course artificielle entre "verifier" et "prendre" (0 = desactivee).
+  race-window-ms: ${SUPERVISOR_RACE_WINDOW_MS:0}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %msg%n"
